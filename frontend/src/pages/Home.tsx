@@ -29,6 +29,9 @@ export function Home() {
   const meta = useMeta();
   const season = useSeasonYear();
   const year = season.year;
+  const actualsSpan = meta.data?.actuals_through
+    ? `Through ${meta.data.actuals_through}`
+    : "Season to date";
 
   // One payload per season carries both blocks: `projections` for the model's
   // forecast and `actuals` for what has happened so far in that same season.
@@ -110,8 +113,8 @@ export function Home() {
           title={year !== undefined ? `${year} Actuals` : "Actuals"}
           subtitle={
             qualifier > 0
-              ? `Season to date — min ${playingTime.format(qualifier)} ${playingTime.label}`
-              : "Season to date"
+              ? `${actualsSpan} — min ${playingTime.format(qualifier)} ${playingTime.label}`
+              : actualsSpan
           }
           icon="pi pi-history"
           tone={ROLE_TONE[role]}

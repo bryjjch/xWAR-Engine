@@ -6,6 +6,7 @@ import { Skeleton } from "primereact/skeleton";
 import { TabView, TabPanel } from "primereact/tabview";
 import { Accordion, AccordionTab } from "primereact/accordion";
 import { api, ApiError } from "@/lib/api";
+import { useMeta } from "@/lib/useMeta";
 import { useSeasonYear } from "@/lib/season";
 import { fmtNumber, formatStat, HISTORY_STATS, ROLE_STATS } from "@/lib/stats";
 import { ROLE_TAG_SEVERITY, ROLE_TONE } from "@/lib/theme";
@@ -180,6 +181,7 @@ function SectionHeader({
 }
 
 function ProjectionCard({ profile }: { profile: PlayerProfile }) {
+  const actualsThrough = useMeta().data?.actuals_through;
   if (!profile.projection) return null;
   const stats = ROLE_STATS[profile.role];
   const meta = [
@@ -208,7 +210,7 @@ function ProjectionCard({ profile }: { profile: PlayerProfile }) {
                 Projected
               </th>
               <th className="border-b border-line px-3 py-2 text-right font-semibold">
-                Actual to date
+                {actualsThrough ? `Actual through ${actualsThrough}` : "Actual to date"}
               </th>
             </tr>
           </thead>

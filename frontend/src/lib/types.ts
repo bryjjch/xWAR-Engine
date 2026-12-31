@@ -14,6 +14,8 @@ export type StatMap = Record<string, number | null>;
 export interface MetaResponse {
   ok: true;
   default_year: number;
+  /** When the season's actuals stop, e.g. "July 2026"; null when not cut off. */
+  actuals_through: string | null;
   roles: Role[];
   archetype_roles: ArchetypeRole[];
   models: Model[];

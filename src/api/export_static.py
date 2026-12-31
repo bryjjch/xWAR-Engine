@@ -4,10 +4,12 @@ The site is served entirely from these files, so it needs no running backend.
 Every body except the search index comes from the API's own route handler, so
 the files cannot drift from what ``/api/*`` would have answered.
 
-Point ``WEBAPP_DATA_DIR`` at a local lake mirror (see ``data_loader``), or leave
-it unset to read S3, then run from the repo root::
+Point ``WEBAPP_DATA_DIR`` at a local copy of the data lake (see ``data_loader``),
+then run from the repo root::
 
-    python -m src.api.export_static --year 2026
+    python -m src.api.export_static --year 2026 --actuals-through "July 2026"
+
+If it is unset, the lake is read from the ``S3_BUCKET`` bucket instead.
 
 Layout under ``--out`` (default ``frontend/public/data``)::
 
@@ -90,8 +92,12 @@ def player_ids(store: LakeStore, year: int) -> List[int]:
     return sorted(ids)
 
 
-def export(year: int, out: Path) -> Dict[str, int]:
-    """Write the full static dataset for one season; returns file counts."""
+def export(year: int, out: Path, actuals_through: Optional[str] = None) -> Dict[str, int]:
+    """Write the full static dataset for one season; returns file counts.
+
+    ``actuals_through`` is display text for when the season's actuals stop, e.g.
+    "July 2026"; None means the season is complete or still updating.
+    """
     store = get_store()
 
     meta = _require("/api/meta")
@@ -100,6 +106,7 @@ def export(year: int, out: Path) -> Dict[str, int]:
         {
             "ok": True,
             "default_year": year,
+            "actuals_through": actuals_through,
             **{k: meta[k] for k in ("roles", "archetype_roles", "models")},
         },
     )
@@ -145,9 +152,13 @@ def export(year: int, out: Path) -> Dict[str, int]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--year", type=int, required=True, help="season to export")
+    parser.add_argument(
+        "--actuals-through",
+        help='when the season\'s actuals stop, as shown on the site (e.g. "July 2026")',
+    )
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args()
-    counts = export(args.year, args.out)
+    counts = export(args.year, args.out, args.actuals_through)
     print(f"Exported season {args.year} to {args.out}: {counts}")
 
 

@@ -8,7 +8,9 @@ xWAR Engine projects future MLB player performance (next-season batting and pitc
 
 <img width="1503" height="749" alt="Screenshot 2026-07-29 at 11 17 34 AM" src="https://github.com/user-attachments/assets/63c6f739-dd85-4d8b-bb8b-82e814fc1cf8" />
 
-The data runs on a three-stage lake. A daily EventBridge triggered Step Functions pipeline ingests Statcast, running, defence, and bio data, builds features and standard stat lines, and produces model-ready matrices. Each stage is an independent Lambda so a partial failure doesn't fail the run. Projections are generated from the gold layer and exported as static JSON, which a React frontend on Vercel serves directly.
+The site is a static snapshot of the 2026 season: projections are exported as JSON, which a React frontend on Vercel serves directly. The AWS stack that built the data was retired in December 2026 to save costs, so nothing updates automatically.
+
+The data came from a three-stage lake. A daily EventBridge triggered Step Functions pipeline ingested Statcast, running, defence, and bio data, built features and standard stat lines, and produced model-ready matrices. Each stage was an independent Lambda so a partial failure didn't fail the run, and projections were generated from the gold layer.
 
 For batters the engine projects PA, AVG/OBP/SLG, wOBA, HR, SB, K%, and BB%.
 For pitchers, IP, ERA, FIP, K%, BB%, and WHIP.
@@ -19,8 +21,9 @@ The website is fully static: Vercel serves the React SPA together with JSON
 exported from the data lake (`frontend/public/data/`), so it makes no AWS calls.
 To refresh the data, see [frontend/README.md](frontend/README.md#refreshing-the-data).
 
-The AWS stack below produces the lake. The HTTP API no longer serves the site,
-but its handlers still generate the static files.
+The export reads a local copy of the lake through the original API's handlers.
+The AWS half of the diagram is retired; its code and Terraform are still in the
+repo and describe how the lake was built.
 
 ```
                 ┌──────────────┐  static JSON  ┌──────────────────┐
@@ -28,13 +31,13 @@ but its handlers still generate the static files.
                 └──────────────┘ public/data/  └────────▲─────────┘
                                                         │ gold / models
                                                ┌────────┴─────────┐
-                                               │  S3 Data Lake    │
+                                               │  Data lake copy  │  (was S3)
                                                │  bronze / silver │
                                                │  gold / models   │
                                                └────────▲─────────┘
                                                         │
                 ┌───────────────────────────────────────┴──────────────┐
-                │ Pipeline Step Function (EventBridge, daily 22:00 UTC)│
+                │ RETIRED: Step Functions pipeline, daily 22:00 UTC    │
                 │   bronze → silver → gold Lambda chain                │
                 │   src/data_pipeline/{bronze,silver,gold}, docker/    │
                 └──────────────────────────────────────────────────────┘
@@ -43,18 +46,22 @@ but its handlers still generate the static files.
 | Layer        | Lives in                                    | Deploys via              |
 | ------------ | ------------------------------------------- | ------------------------ |
 | Frontend     | `frontend/` (Vite + React + TS, Tailwind)   | Vercel (auto on push)    |
-| HTTP API     | `src/api/` + `docker/api/`                  | GitHub Actions → ECR → Lambda |
-| Pipeline ETL | `src/data_pipeline/{bronze,silver,gold}/`   | Terraform + manual build |
+| Static export | `src/api/export_static.py`                 | Run locally, commit the output |
+| HTTP API     | `src/api/` + `docker/api/`                  | Retired (was Lambda); handlers used by the export |
+| Pipeline ETL | `src/data_pipeline/{bronze,silver,gold}/`   | Retired (was Lambda)     |
 | ML training  | `src/ml/`                                   | Manual / batch CLI       |
-| Infra        | `terraform/`                                | `terraform apply`        |
+| Infra        | `terraform/`                                | Retired; nothing is deployed |
 
 ## Data pipeline
 
-One EventBridge rule (22:00 UTC daily, after the upstream APIs have published the
-prior day's data) starts the `xwar-engine-data-pipeline` Step Functions state
-machine, which runs the three stage Lambdas as a dependency chain — each stage
-waits for the previous one and the chain stops on a full failure (partial results
-proceed):
+> **Retired December 2026.** This describes the pipeline as it ran on AWS. The
+> stage code expects an S3 bucket, and none is deployed.
+
+One EventBridge rule (22:00 UTC daily, after the upstream APIs had published the
+prior day's data) started the `xwar-engine-data-pipeline` Step Functions state
+machine, which ran the three stage Lambdas as a dependency chain — each stage
+waited for the previous one and the chain stopped on a full failure (partial
+results proceeded):
 
 | Order | Lambda | Orchestrates | Reads | Writes |
 | ----- | ------ | ------------ | ----- | ------ |
@@ -62,7 +69,7 @@ proceed):
 | 2 | `xwar-engine-silver-feature-build` | archetype features + standard stats (`silver_build`) | bronze | `silver/{role}/` |
 | 3 | `xwar-engine-gold-preprocessing` | archetype preprocessing + performance matrices (`gold_build`) | silver | `gold/features/{archetypes,performance_prediction}/{role}/` |
 
-ML stages (XGBoost, archetype clustering, KNN similarity, Marcel baseline) are run
+ML stages (XGBoost, archetype clustering, KNN similarity, Marcel baseline) were run
 manually via the CLIs under `src/ml/`. They read `gold/features/` and split
 their outputs by consumer:
 
@@ -81,7 +88,7 @@ src/
   api/                  # HTTP API Lambda handler + static export for the site
   common/               # shared S3 / settings / runtime helpers
   data_pipeline/        # bronze → silver → gold ETL
-    bronze/             # daily Statcast / running / defence / player-bio ingest
+    bronze/             # Statcast / running / defence / player-bio ingest
     silver/             # silver_build.py orchestrates both silver steps
       archetype_features/  # bronze → silver archetype feature build
       standard_stats/      # bronze → silver standard stat-line tables
@@ -91,6 +98,6 @@ src/
     knn_neighbours/     # KNN similar-players similarity
 docker/                 # Dockerfiles + requirements per Lambda image
 frontend/               # React + TS SPA (Vercel)
-terraform/              # IaC: S3, pipeline Lambdas, API, CI/CD
+terraform/              # IaC for the retired AWS stack
 tests/                  # pytest
 ```

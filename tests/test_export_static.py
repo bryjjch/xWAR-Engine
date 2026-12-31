@@ -65,7 +65,13 @@ def test_export_meta_pins_season_and_hides_source(out):
     export(YEAR, out)
     meta = _read(out / "meta.json")
     assert meta["default_year"] == YEAR
+    assert meta["actuals_through"] is None
     assert "source" not in meta
+
+
+def test_export_meta_records_actuals_cutoff(out):
+    export(YEAR, out, actuals_through="July 2025")
+    assert _read(out / "meta.json")["actuals_through"] == "July 2025"
 
 
 def test_export_search_covers_index_and_every_hit_has_a_player_file(out):

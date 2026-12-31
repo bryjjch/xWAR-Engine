@@ -1,1 +1,1 @@
-{"ok":true,"default_year":2026,"roles":["batter","pitcher"],"archetype_roles":["batter","pitcher","catcher"],"models":["xgboost","marcel"]}
+{"ok":true,"default_year":2026,"actuals_through":"July 2026","roles":["batter","pitcher"],"archetype_roles":["batter","pitcher","catcher"],"models":["xgboost","marcel"]}

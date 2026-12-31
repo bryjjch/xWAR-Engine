@@ -5,8 +5,8 @@ Vite, Tailwind v4, PrimeReact, TanStack Query, and React Router.
 
 Pages:
 
-- **Projections** (`/`) — projected vs. season-to-date-actual leaderboards for
-  the current season, with batter/pitcher and XGBoost/Marcel toggles, plus
+- **Projections** (`/`) — projected vs. actual leaderboards for
+  the exported season, with batter/pitcher and XGBoost/Marcel toggles, plus
   player search.
 - **Player Detail** (`/player/:playerId`) — projection vs. actuals, season
   history (with Statcast), GMM archetype fit, and nearest-neighbor comparables.
@@ -31,13 +31,18 @@ handlers over the data lake. From the repo root, with the project's Python
 environment active:
 
 ```bash
-# Local mirror of the lake (see src/api/data_loader.py); omit to read S3
+# Local copy of the data lake (its S3 bucket has been deleted)
 export WEBAPP_DATA_DIR=/path/to/lake
-python -m src.api.export_static --year 2026
+python -m src.api.export_static --year 2026 --actuals-through "July 2026"
 ```
 
 `--year` is the season the whole site shows; accuracy backtests stop at the
-season before it. Commit the result and push to publish.
+season before it. `--actuals-through` labels actuals that stop partway through
+the season; leave it out for a complete season. Commit the result and push to
+publish.
+
+The committed data was exported in December 2026 from model outputs built in
+July 2026, so its 2026 actuals cover only part of that season.
 
 ## Production (Vercel)
 
@@ -49,7 +54,7 @@ season before it. Commit the result and push to publish.
 
 | Command           | Description                                |
 | ----------------- | ------------------------------------------ |
-| `npm run dev`     | Vite dev server                       |
+| `npm run dev`     | Vite dev server                            |
 | `npm run build`   | Typecheck + production bundle to `dist/`   |
 | `npm run preview` | Serve the production build locally         |
 | `npm run lint`    | ESLint                                     |

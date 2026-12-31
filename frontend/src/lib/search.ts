@@ -1,8 +1,9 @@
 /**
  * Client-side mirror of the API's name matching (`search_players` in
- * `src/api/data_loader.py`). Player names live in the lake as "Last, First", so
- * both sides tokenise before comparing — that is what lets "Ernie Clement",
- * "Clement, Ernie" and "clement" all land on the same player.
+ * `src/api/data_loader.py`). Names are stored in either "Last, First" or
+ * "First Last" order, so both sides are tokenised before comparing — that is
+ * what lets "Ernie Clement", "Clement, Ernie" and "clement" all land on the
+ * same player.
  */
 
 const NON_WORD = /[^a-z0-9]+/;
@@ -21,14 +22,4 @@ export function nameTokens(text: string): string[] {
 export function matchesAllTerms(name: string, terms: string[]): boolean {
   const tokens = nameTokens(name);
   return terms.every((term) => tokens.some((token) => token.includes(term)));
-}
-
-/**
- * The single term to send to `/api/search`. The longest one is the most
- * selective, and a lone term matches whatever the server's matching rule is —
- * so the dropdown behaves the same against an API that hasn't picked up the
- * token-wise search fix yet. Remaining terms are applied by `matchesAllTerms`.
- */
-export function probeTerm(terms: string[]): string {
-  return terms.reduce((longest, term) => (term.length > longest.length ? term : longest), "");
 }

@@ -27,9 +27,9 @@ export function PlayerDetail() {
 
   const playerQuery = useQuery({
     queryKey: ["player", playerId, model, season.year],
-    // No role param: the server returns every profile it finds, which covers
-    // two-way players and the catcher-archetype fallback.
-    queryFn: () => api.player({ player_id: playerId, model, year: season.year }),
+    // The body holds every profile found for the player, which covers two-way
+    // players and the catcher-archetype fallback.
+    queryFn: () => api.player({ player_id: playerId, model }),
     enabled: !invalidId && season.year !== undefined,
   });
 

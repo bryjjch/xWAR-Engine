@@ -1,4 +1,4 @@
-// Shapes returned by the xWAR Engine HTTP API (src/api/handler.py).
+// Shapes of the static data files, which mirror the HTTP API (src/api/handler.py).
 // Keep aligned with the Python response bodies — any drift here breaks the UI.
 
 export type Role = "batter" | "pitcher";
@@ -17,8 +17,6 @@ export interface MetaResponse {
   roles: Role[];
   archetype_roles: ArchetypeRole[];
   models: Model[];
-  source: string;
-  cached_artifacts: string[];
 }
 
 export interface ProjectionPlayer {
@@ -151,13 +149,8 @@ export interface SearchHit {
   secondary_cluster_label?: string;
 }
 
-export interface SearchResponse {
+/** Every searchable player, sorted by name. */
+export interface SearchIndex {
   ok: true;
-  q: string;
   results: SearchHit[];
-}
-
-export interface HealthResponse {
-  ok: true;
-  service: string;
 }

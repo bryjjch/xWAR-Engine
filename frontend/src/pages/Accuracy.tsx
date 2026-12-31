@@ -8,7 +8,6 @@ import { DataTable } from "primereact/datatable";
 import { Column } from "primereact/column";
 import { Accordion, AccordionTab } from "primereact/accordion";
 import { api } from "@/lib/api";
-import { useSeasonYear } from "@/lib/season";
 import { fmtNumber, statLabel } from "@/lib/stats";
 import type { AccuracyDetailRow, AccuracySummaryRow, Role } from "@/lib/types";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -32,15 +31,9 @@ export function Accuracy() {
   const [params, setParams] = useSearchParams();
   const role = ((params.get("role") as RoleFilter) || "all") as RoleFilter;
 
-  const season = useSeasonYear();
-  // The live season is only partly played, so its errors aren't comparable with
-  // full-season backtests — stop at the last completed season.
-  const endYear = season.year !== undefined ? season.year - 1 : undefined;
-
   const accuracyQuery = useQuery({
-    queryKey: ["accuracy", role, endYear],
-    queryFn: () => api.accuracy({ role, end_year: endYear }),
-    enabled: endYear !== undefined,
+    queryKey: ["accuracy", role],
+    queryFn: () => api.accuracy({ role }),
   });
 
   const data = accuracyQuery.data;
@@ -106,7 +99,7 @@ export function Accuracy() {
         />
       )}
 
-      {(season.isLoading || accuracyQuery.isLoading) && (
+      {accuracyQuery.isLoading && (
         <Card>
           <div className="flex flex-col gap-2">
             {Array.from({ length: 8 }).map((_, i) => (

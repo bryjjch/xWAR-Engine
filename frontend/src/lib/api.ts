@@ -1,15 +1,15 @@
 import type {
   AccuracyResponse,
-  HealthResponse,
   MetaResponse,
   Model,
   PlayerResponse,
   ProjectionsResponse,
   Role,
-  SearchResponse,
+  SearchIndex,
 } from "./types";
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+// Static JSON in public/data, written by `python -m src.api.export_static`.
+const DATA_ROOT = "/data";
 
 export class ApiError extends Error {
   status: number;
@@ -19,46 +19,28 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(
-  path: string,
-  params?: Record<string, string | number | undefined>,
-): Promise<T> {
-  const qs = params
-    ? "?" +
-      Object.entries(params)
-        .filter(([, v]) => v !== undefined && v !== null && v !== "")
-        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
-        .join("&")
-    : "";
-  const url = `${BASE_URL}${path}${qs}`;
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
-  let body: unknown;
-  try {
-    body = await res.json();
-  } catch {
-    throw new ApiError(res.status, `Invalid JSON from ${path}`);
+async function load<T>(path: string): Promise<T> {
+  const res = await fetch(`${DATA_ROOT}/${path}`, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw new ApiError(res.status, `Request failed (${res.status})`);
+  // A host with an SPA fallback answers a missing file with index.html and a 200.
+  if (!res.headers.get("content-type")?.includes("json")) {
+    throw new ApiError(404, `No data at ${path}`);
   }
-  if (!res.ok || (body as { ok?: boolean }).ok === false) {
-    const msg = (body as { error?: string }).error ?? `Request failed (${res.status})`;
-    throw new ApiError(res.status, msg);
-  }
-  return body as T;
+  return (await res.json()) as T;
 }
 
 export const api = {
-  meta: () => request<MetaResponse>("/api/meta"),
-  projections: (p: {
-    role: Role;
-    year?: number;
-    model?: Model;
-    sort?: string;
-    order?: "asc" | "desc";
-    limit?: number;
-  }) => request<ProjectionsResponse>("/api/projections", p),
-  player: (p: { player_id: number; year?: number; model?: Model; role?: Role }) =>
-    request<PlayerResponse>("/api/player", p),
-  accuracy: (p?: { role?: "all" | Role; start_year?: number; end_year?: number }) =>
-    request<AccuracyResponse>("/api/accuracy", p),
-  search: (q: string, year?: number) => request<SearchResponse>("/api/search", { q, year }),
-  health: () => request<HealthResponse>("/api/health"),
+  meta: () => load<MetaResponse>("meta.json"),
+  projections: (p: { role: Role; model: Model }) =>
+    load<ProjectionsResponse>(`projections/${p.model}/${p.role}.json`),
+  player: async (p: { player_id: number; model: Model }) => {
+    const byModel = await load<Record<Model, PlayerResponse | null>>(
+      `players/${p.player_id}.json`,
+    );
+    const body = byModel[p.model];
+    if (!body) throw new ApiError(404, `No data for player ${p.player_id}`);
+    return body;
+  },
+  accuracy: (p: { role: "all" | Role }) => load<AccuracyResponse>(`accuracy/${p.role}.json`),
+  searchIndex: () => load<SearchIndex>("search.json"),
 };

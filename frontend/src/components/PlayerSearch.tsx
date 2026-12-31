@@ -4,8 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Tag } from "primereact/tag";
 import { ProgressSpinner } from "primereact/progressspinner";
 import { api } from "@/lib/api";
-import { useSeasonYear } from "@/lib/season";
-import { matchesAllTerms, nameTokens, probeTerm } from "@/lib/search";
+import { matchesAllTerms, nameTokens } from "@/lib/search";
 import { ROLE_TAG_SEVERITY } from "@/lib/theme";
 import { cn, useDebouncedValue } from "@/lib/utils";
 import { SearchInput } from "@/components/SearchInput";
@@ -21,18 +20,14 @@ export function PlayerSearch({ className }: { className?: string }) {
 
   const debounced = useDebouncedValue(query, 200).trim();
 
-  const season = useSeasonYear();
-
-  // Names come back as "Last, First", so a query typed in natural order can't
-  // be matched as one substring. Fetch on the most selective term, then require
-  // the rest to land somewhere in the name.
   const terms = useMemo(() => nameTokens(debounced), [debounced]);
-  const probe = probeTerm(terms);
 
+  // The whole index is one small file: fetch it on the first search, then
+  // match in the browser.
   const searchQuery = useQuery({
-    queryKey: ["search", probe, season.year],
-    queryFn: () => api.search(probe, season.year),
-    enabled: probe.length > 0 && season.year !== undefined,
+    queryKey: ["search-index"],
+    queryFn: api.searchIndex,
+    enabled: terms.length > 0,
   });
 
   useEffect(() => {
@@ -83,7 +78,7 @@ export function PlayerSearch({ className }: { className?: string }) {
         className="md:w-72"
       />
 
-      {open && probe.length > 0 && (
+      {open && terms.length > 0 && (
         <div className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-line bg-surface shadow-[var(--shadow-card-hover)]">
           {searchQuery.isLoading && (
             <div className="flex items-center gap-2 px-3 py-2.5 text-sm text-muted">

@@ -8,32 +8,32 @@ xWAR Engine projects future MLB player performance (next-season batting and pitc
 
 <img width="1503" height="749" alt="Screenshot 2026-07-29 at 11 17 34 AM" src="https://github.com/user-attachments/assets/63c6f739-dd85-4d8b-bb8b-82e814fc1cf8" />
 
-The data runs on a three-stage lake. A daily EventBridge triggered Step Functions pipeline ingests Statcast, running, defence, and bio data, builds features and standard stat lines, and produces model-ready matrices. Each stage is an independent Lambda so a partial failure doesn't fail the run. Projections are generated from the gold layer and served through an HTTP API on Lambda, with a React frontend on Vercel.
+The data runs on a three-stage lake. A daily EventBridge triggered Step Functions pipeline ingests Statcast, running, defence, and bio data, builds features and standard stat lines, and produces model-ready matrices. Each stage is an independent Lambda so a partial failure doesn't fail the run. Projections are generated from the gold layer and exported as static JSON, which a React frontend on Vercel serves directly.
 
 For batters the engine projects PA, AVG/OBP/SLG, wOBA, HR, SB, K%, and BB%.
 For pitchers, IP, ERA, FIP, K%, BB%, and WHIP.
 
 ## Architecture
 
+The website is fully static: Vercel serves the React SPA together with JSON
+exported from the data lake (`frontend/public/data/`), so it makes no AWS calls.
+To refresh the data, see [frontend/README.md](frontend/README.md#refreshing-the-data).
+
+The AWS stack below produces the lake. The HTTP API no longer serves the site,
+but its handlers still generate the static files.
+
 ```
-                ┌──────────────┐
-   Vercel ──►   React SPA      │   (frontend/)
-                └─────┬────────┘
-                      │ fetch  VITE_API_BASE_URL
-                      ▼
-                ┌──────────────┐      ┌──────────────────┐
-   API Gateway  │ HTTP API v2  │ ──►  │ Lambda           │   (src/api/)
-                └──────────────┘      │ xwar-engine-api  │
-                                      └────────┬─────────┘
-                                               │ s3:GetObject (gold/*)
-                                               ▼
-                                      ┌──────────────────┐
-                                      │  S3 Data Lake    │
-                                      │  bronze / silver │
-                                      │  gold / models   │
-                                      └────────▲─────────┘
-                                               │
-                ┌──────────────────────────────┴───────────────────────┐
+                ┌──────────────┐  static JSON  ┌──────────────────┐
+   Vercel ──►   │ React SPA    │ ◄──────────── │ export_static    │  (src/api/)
+                └──────────────┘ public/data/  └────────▲─────────┘
+                                                        │ gold / models
+                                               ┌────────┴─────────┐
+                                               │  S3 Data Lake    │
+                                               │  bronze / silver │
+                                               │  gold / models   │
+                                               └────────▲─────────┘
+                                                        │
+                ┌───────────────────────────────────────┴──────────────┐
                 │ Pipeline Step Function (EventBridge, daily 22:00 UTC)│
                 │   bronze → silver → gold Lambda chain                │
                 │   src/data_pipeline/{bronze,silver,gold}, docker/    │
@@ -78,7 +78,7 @@ Keys are built by `src/common/lake_keys.py` — add prefixes there, not inline.
 
 ```
 src/
-  api/                  # HTTP API Lambda handler
+  api/                  # HTTP API Lambda handler + static export for the site
   common/               # shared S3 / settings / runtime helpers
   data_pipeline/        # bronze → silver → gold ETL
     bronze/             # daily Statcast / running / defence / player-bio ingest

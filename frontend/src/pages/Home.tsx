@@ -16,8 +16,6 @@ import { PlayerSearch } from "@/components/PlayerSearch";
 import { LeaderboardTable } from "@/components/LeaderboardTable";
 import { ErrorBanner } from "@/components/ErrorBanner";
 
-const MAX_ROWS = 1000; // API limit cap — fetch once, sort client-side
-
 // Actuals for an in-progress season include players with a handful of PA, who
 // would otherwise own every rate-stat leaderboard. Qualify on playing time
 // relative to the season's leader so the bar scales as the season fills in.
@@ -36,7 +34,7 @@ export function Home() {
   // forecast and `actuals` for what has happened so far in that same season.
   const seasonQuery = useQuery({
     queryKey: ["projections", role, model, year],
-    queryFn: () => api.projections({ role, model, year, limit: MAX_ROWS }),
+    queryFn: () => api.projections({ role, model }),
     enabled: year !== undefined,
   });
 

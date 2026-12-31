@@ -652,7 +652,11 @@ def search_players(
         return []
     tokens = index["player_name"].map(name_tokens)
     mask = tokens.map(lambda toks: all(any(t in tok for tok in toks) for t in terms))
-    sub = index.loc[mask].sort_values("player_name").head(limit)
+    return search_rows(index.loc[mask].sort_values("player_name").head(limit), labels)
+
+
+def search_rows(sub: pd.DataFrame, labels: ClusterLabelLookup) -> List[Dict[str, Any]]:
+    """Search-hit dicts for name-index rows, keeping the frame's order."""
     rows: List[Dict[str, Any]] = []
     for _, rw in sub.iterrows():
         role = str(rw["role"])
